@@ -54,19 +54,28 @@ def initialize_session_state():
     if 'show_safety_log' not in st.session_state:
         st.session_state.show_safety_log = False
 
+    if 'safety_manager' not in st.session_state:
+        config = load_config()
+        try:
+            from src.guardrails.safety_manager import SafetyManager
+            safety_config = config.get("safety", {})
+            st.session_state.safety_manager = SafetyManager(safety_config)
+        except Exception as e:
+            st.session_state.safety_manager = None
+
 
 async def process_query(query: str) -> Dict[str, Any]:
     """
     Process a query through the orchestrator.
-    
+
     Args:
         query: Research query to process
-        
+
     Returns:
         Result dictionary with response, citations, and metadata
     """
     orchestrator = st.session_state.orchestrator
-    
+
     if orchestrator is None:
         return {
             "query": query,
@@ -75,34 +84,34 @@ async def process_query(query: str) -> Dict[str, Any]:
             "citations": [],
             "metadata": {}
         }
-    
+
     try:
         # Process query through AutoGen orchestrator
         result = orchestrator.process_query(query)
-        
+
         # Check for errors
         if "error" in result:
             return result
-        
+
         # Extract citations from conversation history
         citations = extract_citations(result)
-        
+
         # Extract agent traces for display
         agent_traces = extract_agent_traces(result)
-        
+
         # Format metadata
         metadata = result.get("metadata", {})
         metadata["agent_traces"] = agent_traces
         metadata["citations"] = citations
         metadata["critique_score"] = calculate_quality_score(result)
-        
+
         return {
             "query": query,
             "response": result.get("response", ""),
             "citations": citations,
             "metadata": metadata
         }
-        
+
     except Exception as e:
         return {
             "query": query,
@@ -116,66 +125,70 @@ async def process_query(query: str) -> Dict[str, Any]:
 def extract_citations(result: Dict[str, Any]) -> list:
     """Extract citations from research result."""
     citations = []
-    
+
     # Look through conversation history for citations
     for msg in result.get("conversation_history", []):
         content = msg.get("content", "")
-        
+
         # Find URLs in content
         import re
         urls = re.findall(r'https?://[^\s<>"{}|\\^`\[\]]+', content)
-        
+
         # Find citation patterns like [Source: Title]
         citation_patterns = re.findall(r'\[Source: ([^\]]+)\]', content)
-        
+
         for url in urls:
             if url not in citations:
                 citations.append(url)
-        
+
         for citation in citation_patterns:
             if citation not in citations:
                 citations.append(citation)
-    
+
     return citations[:10]  # Limit to top 10
 
 
 def extract_agent_traces(result: Dict[str, Any]) -> Dict[str, list]:
     """Extract agent execution traces from conversation history."""
     traces = {}
-    
-    for msg in result.get("conversation_history", []):
+
+    for i, msg in enumerate(result.get("conversation_history", []), 1):
         agent = msg.get("source", "Unknown")
-        content = msg.get("content", "")[:200]  # First 200 chars
-        
+        content = msg.get("content", "")
+        timestamp = msg.get("timestamp", "")
+
         if agent not in traces:
             traces[agent] = []
-        
+
         traces[agent].append({
             "action_type": "message",
-            "details": content
+            "details": content,
+            "step": i,
+            "timestamp": timestamp,
+            "preview": content[:150] + "..." if len(content) > 150 else content
         })
-    
+
     return traces
 
 
 def calculate_quality_score(result: Dict[str, Any]) -> float:
     """Calculate a quality score based on various factors."""
     score = 5.0  # Base score
-    
+
     metadata = result.get("metadata", {})
-    
+
     # Add points for sources
     num_sources = metadata.get("num_sources", 0)
     score += min(num_sources * 0.5, 2.0)
-    
+
     # Add points for critique
     if metadata.get("critique"):
         score += 1.0
-    
+
     # Add points for conversation length (indicates thorough discussion)
     num_messages = metadata.get("num_messages", 0)
     score += min(num_messages * 0.1, 2.0)
-    
+
     return min(score, 10.0)  # Cap at 10
 
 
@@ -204,7 +217,11 @@ def display_response(result: Dict[str, Any]):
     if citations:
         with st.expander("📚 Citations", expanded=False):
             for i, citation in enumerate(citations, 1):
-                st.markdown(f"**[{i}]** {citation}")
+                # Check if citation is a URL
+                if citation.startswith("http://") or citation.startswith("https://"):
+                    st.markdown(f"**[{i}]** [{citation}]({citation})")
+                else:
+                    st.markdown(f"**[{i}]** {citation}")
 
     # Display metadata
     metadata = result.get("metadata", {})
@@ -244,12 +261,38 @@ def display_agent_traces(traces: Dict[str, Any]):
     - Display timing information
     """
     with st.expander("🔍 Agent Traces", expanded=False):
-        for agent_name, actions in traces.items():
-            st.markdown(f"**{agent_name.upper()}**")
+        # Define agent order for workflow visualization
+        agent_order = ["Planner", "Researcher", "Writer", "Critic"]
+
+        # Sort agents by workflow order
+        sorted_agents = []
+        for agent in agent_order:
+            if agent in traces:
+                sorted_agents.append(agent)
+        for agent in traces.keys():
+            if agent not in sorted_agents:
+                sorted_agents.append(agent)
+
+        for agent_name in sorted_agents:
+            actions = traces[agent_name]
+            st.markdown(f"### {agent_name}")
+
             for action in actions:
+                step = action.get("step", 0)
                 action_type = action.get("action_type", "unknown")
-                details = action.get("details", {})
-                st.text(f"  → {action_type}: {details}")
+                preview = action.get("preview", "")
+                timestamp = action.get("timestamp", "")
+
+                with st.container():
+                    col1, col2 = st.columns([1, 4])
+                    with col1:
+                        st.markdown(f"**Step {step}**")
+                        if timestamp:
+                            st.caption(timestamp)
+                    with col2:
+                        st.markdown(f"**{action_type}**")
+                        st.text(preview)
+                st.divider()
 
 
 def display_sidebar():
@@ -275,7 +318,21 @@ def display_sidebar():
 
         # TODO: Get actual statistics
         st.metric("Total Queries", len(st.session_state.history))
-        st.metric("Safety Events", 0)  # TODO: Get from safety manager
+
+        # Get safety statistics
+        safety_events_count = 0
+        if st.session_state.safety_manager:
+            safety_stats = st.session_state.safety_manager.get_safety_stats()
+            safety_events_count = safety_stats.get("total_events", 0)
+        else:
+            # Calculate from history metadata
+            for item in st.session_state.history:
+                result = item.get("result", {})
+                metadata = result.get("metadata", {})
+                safety_events = metadata.get("safety_events", [])
+                safety_events_count += len(safety_events)
+
+        st.metric("Safety Events", safety_events_count)
 
         st.divider()
 
@@ -392,7 +449,43 @@ def main():
         st.divider()
         st.markdown("### 🛡️ Safety Event Log")
         # TODO: Display safety events from safety manager
-        st.info("No safety events recorded.")
+
+        # Get safety events from safety manager or history
+        safety_events = []
+        if st.session_state.safety_manager:
+            safety_events = st.session_state.safety_manager.get_safety_events()
+        else:
+            # Collect from history
+            for item in st.session_state.history:
+                result = item.get("result", {})
+                metadata = result.get("metadata", {})
+                events = metadata.get("safety_events", [])
+                safety_events.extend(events)
+
+        if safety_events:
+            for event in reversed(safety_events[-20:]):  # Show last 20 events
+                event_type = event.get("type", "unknown")
+                is_safe = event.get("safe", True)
+                violations = event.get("violations", [])
+                timestamp = event.get("timestamp", "")
+                content_preview = event.get("content_preview", "")
+
+                with st.container():
+                    if not is_safe:
+                        st.warning(f"**{event_type.upper()}** - {len(violations)} violation(s)")
+                        for violation in violations:
+                            reason = violation.get("reason", "Unknown")
+                            st.text(f"  • {reason}")
+                    else:
+                        st.success(f"**{event_type.upper()}** - Safe")
+
+                    if timestamp:
+                        st.caption(f"Time: {timestamp}")
+                    if content_preview:
+                        st.text(f"Content: {content_preview}")
+                    st.divider()
+        else:
+            st.info("No safety events recorded.")
 
 
 if __name__ == "__main__":

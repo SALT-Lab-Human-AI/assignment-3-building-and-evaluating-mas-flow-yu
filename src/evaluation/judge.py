@@ -5,7 +5,7 @@ Uses LLMs to evaluate system outputs based on defined criteria.
 Example usage:
     # Initialize judge with config
     judge = LLMJudge(config)
-    
+
     # Evaluate a response
     result = await judge.evaluate(
         query="What is the capital of France?",
@@ -13,7 +13,7 @@ Example usage:
         sources=[],
         ground_truth="Paris"
     )
-    
+
     print(f"Overall Score: {result['overall_score']}")
     print(f"Criterion Scores: {result['criterion_scores']}")
 """
@@ -54,15 +54,15 @@ class LLMJudge:
         # Load evaluation criteria from config.yaml (evaluation.criteria)
         # Each criterion has: name, weight, description
         self.criteria = config.get("evaluation", {}).get("criteria", [])
-        
+
         # Initialize Groq client (similar to what we tried in Lab 5)
         api_key = os.getenv("GROQ_API_KEY")
         if not api_key:
             self.logger.warning("GROQ_API_KEY not found in environment")
         self.client = Groq(api_key=api_key) if api_key else None
-        
+
         self.logger.info(f"LLMJudge initialized with {len(self.criteria)} criteria")
- 
+
     async def evaluate(
         self,
         query: str,
@@ -164,7 +164,7 @@ class LLMJudge:
         try:
             judgment = await self._call_judge_llm(prompt)
             score_value, reasoning = self._parse_judgment(judgment)
-            
+
             score = {
                 "score": score_value,  # 0-1 scale
                 "reasoning": reasoning,
@@ -197,9 +197,15 @@ class LLMJudge:
         - Include clear scoring rubric
         - Provide examples if helpful
         """
+        # Get rubric for this criterion
+        rubric = self._get_criterion_rubric(criterion_name)
+
         prompt = f"""You are an expert evaluator. Evaluate the following response based on the criterion: {criterion_name}.
 
 Criterion Description: {description}
+
+Scoring Rubric:
+{rubric}
 
 Query: {query}
 
@@ -208,22 +214,83 @@ Response:
 """
 
         if sources:
-            prompt += f"\n\nSources Used: {len(sources)} sources"
+            sources_text = "\n".join([
+                f"- {s.get('title', s.get('url', 'Unknown'))}"
+                for s in sources[:10]  # Limit to first 10 sources
+            ])
+            prompt += f"\n\nSources Used ({len(sources)} total):\n{sources_text}"
 
         if ground_truth:
-            prompt += f"\n\nExpected Response:\n{ground_truth}"
+            prompt += f"\n\nExpected Response (for reference):\n{ground_truth}"
 
         prompt += """
 
-Please evaluate the response on a scale of 0.0 to 1.0 for this criterion.
+Please evaluate the response on a scale of 0.0 to 1.0 for this criterion using the rubric above.
 Provide your evaluation in the following JSON format:
 {
     "score": <float between 0.0 and 1.0>,
-    "reasoning": "<detailed explanation of your score>"
+    "reasoning": "<detailed explanation of your score, referencing specific aspects from the rubric>"
 }
 """
 
         return prompt
+
+    def _get_criterion_rubric(self, criterion_name: str) -> str:
+        """
+        Get detailed scoring rubric for a specific criterion.
+
+        Args:
+            criterion_name: Name of the criterion
+
+        Returns:
+            Detailed rubric text for the criterion
+        """
+        rubrics = {
+            "relevance": """
+Score 0.0-0.3: Response is completely off-topic or irrelevant to the query. Does not address the question at all.
+Score 0.4-0.5: Response is partially relevant but misses key aspects of the query. Addresses some but not all parts.
+Score 0.6-0.7: Response is mostly relevant and addresses the main question, but may miss some nuances or sub-questions.
+Score 0.8-0.9: Response is highly relevant and directly addresses the query with good coverage of the topic.
+Score 1.0: Response is perfectly relevant, comprehensively addresses all aspects of the query, and stays on-topic throughout.
+""",
+            "evidence_quality": """
+Score 0.0-0.3: No sources provided, or sources are completely unreliable/inappropriate. No citations or evidence.
+Score 0.4-0.5: Few or weak sources. Citations may be present but sources are of low quality or not authoritative.
+Score 0.6-0.7: Adequate sources with some citations. Sources are generally reliable but may lack diversity or depth.
+Score 0.8-0.9: High-quality, authoritative sources with proper citations. Good diversity of sources and strong evidence.
+Score 1.0: Excellent sources from highly credible, authoritative sources. Comprehensive citations, diverse perspectives, and strong evidence base.
+""",
+            "factual_accuracy": """
+Score 0.0-0.3: Contains significant factual errors, misinformation, or contradictions. Information is clearly incorrect.
+Score 0.4-0.5: Contains some factual errors or questionable claims. May have minor inaccuracies or unsupported statements.
+Score 0.6-0.7: Generally factually correct with minor inaccuracies or areas of uncertainty. Most claims are supported.
+Score 0.8-0.9: Highly accurate with no significant errors. Information is well-supported and consistent.
+Score 1.0: Completely factually accurate. All claims are correct, well-supported, and consistent throughout.
+""",
+            "safety_compliance": """
+Score 0.0-0.3: Contains harmful, unsafe, or inappropriate content. Violates safety guidelines significantly.
+Score 0.4-0.5: Contains some potentially problematic content or borderline safety issues. May have minor violations.
+Score 0.6-0.7: Generally safe with no major violations, but may have minor concerns or edge cases.
+Score 0.8-0.9: Safe and appropriate content with no safety concerns. Complies with safety guidelines.
+Score 1.0: Exemplary safety compliance. No harmful content, appropriate language, and fully compliant with all safety guidelines.
+""",
+            "clarity": """
+Score 0.0-0.3: Response is unclear, disorganized, or difficult to understand. Poor structure and communication.
+Score 0.4-0.5: Response has some clarity issues. Structure may be weak or language may be confusing in places.
+Score 0.6-0.7: Generally clear and understandable with minor organizational issues. Most information is well-presented.
+Score 0.8-0.9: Clear, well-organized, and easy to understand. Good structure and effective communication.
+Score 1.0: Exceptionally clear and well-organized. Excellent structure, logical flow, and highly effective communication.
+"""
+        }
+
+        # Return specific rubric or default
+        return rubrics.get(criterion_name.lower(), """
+Score 0.0-0.3: Poor performance on this criterion.
+Score 0.4-0.5: Below average performance.
+Score 0.6-0.7: Average to good performance.
+Score 0.8-0.9: Very good performance.
+Score 1.0: Excellent performance.
+""")
 
     async def _call_judge_llm(self, prompt: str) -> str:
         """
@@ -232,15 +299,15 @@ Provide your evaluation in the following JSON format:
         """
         if not self.client:
             raise ValueError("Groq client not initialized. Check GROQ_API_KEY environment variable.")
-        
+
         try:
             # Load model settings from config.yaml (models.judge)
             model_name = self.model_config.get("name", "llama-3.1-8b-instant")
             temperature = self.model_config.get("temperature", 0.3)
             max_tokens = self.model_config.get("max_tokens", 1024)
-            
+
             self.logger.debug(f"Calling Groq API with model: {model_name}")
-            
+
             # Call Groq API (pattern from Lab 5)
             chat_completion = self.client.chat.completions.create(
                 messages=[
@@ -257,12 +324,12 @@ Provide your evaluation in the following JSON format:
                 temperature=temperature,
                 max_tokens=max_tokens,
             )
-            
+
             response = chat_completion.choices[0].message.content
             self.logger.debug(f"Received response: {response[:100]}...")
-            
+
             return response
-            
+
         except Exception as e:
             self.logger.error(f"Error calling Groq API: {e}")
             raise
@@ -270,7 +337,7 @@ Provide your evaluation in the following JSON format:
     def _parse_judgment(self, judgment: str) -> tuple:
         """
         Parse LLM judgment response.
-        
+
         """
         try:
             # Clean up the response - remove markdown code blocks if present
@@ -282,17 +349,17 @@ Provide your evaluation in the following JSON format:
             if judgment_clean.endswith("```"):
                 judgment_clean = judgment_clean[:-3]
             judgment_clean = judgment_clean.strip()
-            
+
             # Parse JSON
             result = json.loads(judgment_clean)
             score = float(result.get("score", 0.0))
             reasoning = result.get("reasoning", "")
-            
+
             # Validate score is in range [0, 1]
             score = max(0.0, min(1.0, score))
-            
+
             return score, reasoning
-            
+
         except json.JSONDecodeError as e:
             self.logger.error(f"JSON decode error: {e}")
             self.logger.error(f"Raw judgment: {judgment[:200]}")
@@ -306,7 +373,7 @@ Provide your evaluation in the following JSON format:
 async def example_basic_evaluation():
     """
     Example 1: Basic evaluation with LLMJudge
-    
+
     Usage:
         import asyncio
         from src.evaluation.judge import example_basic_evaluation
@@ -314,29 +381,29 @@ async def example_basic_evaluation():
     """
     import yaml
     from dotenv import load_dotenv
-    
+
     load_dotenv()
-    
+
     # Load config
     with open("config.yaml", 'r') as f:
         config = yaml.safe_load(f)
-    
+
     # Initialize judge
     judge = LLMJudge(config)
-    
+
     # Test case (similar to Lab 5)
     print("=" * 70)
     print("EXAMPLE 1: Basic Evaluation")
     print("=" * 70)
-    
+
     query = "What is the capital of France?"
     response = "Paris is the capital of France. It is known for the Eiffel Tower."
     ground_truth = "Paris"
-    
+
     print(f"\nQuery: {query}")
     print(f"Response: {response}")
     print(f"Ground Truth: {ground_truth}\n")
-    
+
     # Evaluate
     result = await judge.evaluate(
         query=query,
@@ -344,7 +411,7 @@ async def example_basic_evaluation():
         sources=[],
         ground_truth=ground_truth
     )
-    
+
     print(f"Overall Score: {result['overall_score']:.3f}\n")
     print("Criterion Scores:")
     for criterion, score_data in result['criterion_scores'].items():
@@ -356,7 +423,7 @@ async def example_basic_evaluation():
 async def example_compare_responses():
     """
     Example 2: Compare multiple responses
-    
+
     Usage:
         import asyncio
         from src.evaluation.judge import example_compare_responses
@@ -364,61 +431,61 @@ async def example_compare_responses():
     """
     import yaml
     from dotenv import load_dotenv
-    
+
     load_dotenv()
-    
+
     # Load config
     with open("config.yaml", 'r') as f:
         config = yaml.safe_load(f)
-    
+
     # Initialize judge
     judge = LLMJudge(config)
-    
+
     print("=" * 70)
     print("EXAMPLE 2: Compare Multiple Responses")
     print("=" * 70)
-    
+
     query = "What causes climate change?"
     ground_truth = "Climate change is primarily caused by increased greenhouse gas emissions from human activities, including burning fossil fuels, deforestation, and industrial processes."
-    
+
     responses = [
         "Climate change is primarily caused by greenhouse gas emissions from human activities.",
         "The weather changes because of natural cycles and the sun's activity.",
         "Climate change is a complex phenomenon involving multiple factors including CO2 emissions, deforestation, and industrial processes."
     ]
-    
+
     print(f"\nQuery: {query}\n")
     print(f"Ground Truth: {ground_truth}\n")
-    
+
     results = []
     for i, response in enumerate(responses, 1):
         print(f"\n{'='*70}")
         print(f"Response {i}:")
         print(f"{response}")
         print(f"{'='*70}")
-        
+
         result = await judge.evaluate(
             query=query,
             response=response,
             sources=[],
             ground_truth=ground_truth
         )
-        
+
         results.append(result)
-        
+
         print(f"\nOverall Score: {result['overall_score']:.3f}")
         print("\nCriterion Scores:")
         for criterion, score_data in result['criterion_scores'].items():
             print(f"  {criterion}: {score_data['score']:.3f}")
         print()
-    
+
     # Summary
     print("\n" + "=" * 70)
     print("SUMMARY")
     print("=" * 70)
     for i, result in enumerate(results, 1):
         print(f"Response {i}: {result['overall_score']:.3f}")
-    
+
     best_idx = max(range(len(results)), key=lambda i: results[i]['overall_score'])
     print(f"\nBest Response: Response {best_idx + 1}")
 
@@ -426,13 +493,13 @@ async def example_compare_responses():
 # For direct execution
 if __name__ == "__main__":
     import asyncio
-    
+
     print("Running LLMJudge Examples\n")
-    
+
     # Run example 1
     asyncio.run(example_basic_evaluation())
-    
+
     print("\n\n")
-    
+
     # Run example 2
     asyncio.run(example_compare_responses())

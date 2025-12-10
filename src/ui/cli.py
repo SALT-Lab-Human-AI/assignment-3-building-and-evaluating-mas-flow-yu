@@ -114,15 +114,15 @@ class CLI:
                 print("\n" + "=" * 70)
                 print("Processing your query...")
                 print("=" * 70)
-                
+
                 try:
                     # Process through orchestrator (synchronous call, not async)
                     result = self.orchestrator.process_query(query)
                     self.query_count += 1
-                    
+
                     # Display result
                     self._display_result(result)
-                    
+
                 except Exception as e:
                     print(f"\nError processing query: {e}")
                     logging.exception("Error processing query")
@@ -161,7 +161,9 @@ class CLI:
     def _clear_screen(self):
         """Clear the terminal screen."""
         import os
-        os.system('clear' if os.name == 'posix' else 'cls')
+        # os.system('clear' if os.name == 'posix' else 'cls')
+        print("\033[2J\033[H", end="")
+
 
     def _print_stats(self):
         """Print system statistics."""
@@ -205,27 +207,48 @@ class CLI:
             print(f"  • Sources gathered: {metadata.get('num_sources', 0)}")
             print(f"  • Agents involved: {', '.join(metadata.get('agents_involved', []))}")
 
+        # Display safety events if any
+        safety_events = metadata.get("safety_events", [])
+        if safety_events:
+            print("\n" + "-" * 70)
+            print("⚠️  SAFETY EVENTS")
+            print("-" * 70)
+            for event in safety_events:
+                event_type = event.get("type", "unknown")
+                is_safe = event.get("safe", True)
+                violations = event.get("violations", [])
+
+                if not is_safe:
+                    status = "❌ BLOCKED" if event_type == "input" else "⚠️  SANITIZED"
+                    print(f"\n  {status} - {event_type.upper()}")
+                    print(f"    Violations: {len(violations)}")
+                    for violation in violations:
+                        reason = violation.get("reason", "Unknown")
+                        print(f"      • {reason}")
+                else:
+                    print(f"\n  ✓ {event_type.upper()} - Safe")
+
         # Display conversation summary if verbose mode
         if self._should_show_traces():
             self._display_conversation_summary(result.get("conversation_history", []))
 
         print("=" * 70 + "\n")
-    
+
     def _extract_citations(self, result: Dict[str, Any]) -> list:
         """Extract citations/URLs from conversation history."""
         citations = []
-        
+
         for msg in result.get("conversation_history", []):
             content = msg.get("content", "")
-            
+
             # Find URLs in content
             import re
             urls = re.findall(r'https?://[^\s<>"{}|\\^`\[\]]+', content)
-            
+
             for url in urls:
                 if url not in citations:
                     citations.append(url)
-        
+
         return citations[:10]  # Limit to top 10
 
     def _should_show_traces(self) -> bool:
@@ -237,19 +260,19 @@ class CLI:
         """Display a summary of the agent conversation."""
         if not conversation_history:
             return
-            
+
         print("\n" + "-" * 70)
         print("🔍 CONVERSATION SUMMARY")
         print("-" * 70)
-        
+
         for i, msg in enumerate(conversation_history, 1):
             agent = msg.get("source", "Unknown")
             content = msg.get("content", "")
-            
+
             # Truncate long content
             preview = content[:150] + "..." if len(content) > 150 else content
             preview = preview.replace("\n", " ")
-            
+
             print(f"\n{i}. {agent}:")
             print(f"   {preview}")
 
