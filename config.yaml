@@ -3,9 +3,9 @@
 
 system:
   name: "Multi-Agent Research Assistant"
-  topic: "HCI Research"  # Change this to your chosen topic
+  topic: "Retrieval-augmented generation Research"  # Change this to your chosen topic
   max_iterations: 10
-  timeout_seconds: 300
+  timeout_seconds: 180
 
 agents:
   planner:
@@ -13,68 +13,62 @@ agents:
     enabled: true
     # Custom system prompt (optional - leave empty to use default)
     # If provided, ensure it includes the handoff signal: "PLAN COMPLETE"
-    system_prompt: ""  # Empty = use default prompt
-    # Example custom prompt:
-    # system_prompt: |
-    #   You are an expert research planner specializing in HCI topics.
-    #   Break down queries into specific, actionable research steps.
-    #   Focus on recent publications (last 5 years) and seminal works.
-    #   After creating the plan, say "PLAN COMPLETE".
+    # system_prompt: ""  # Empty = use default prompt
+    # # Example custom prompt:
+    system_prompt: |
+      You are an expert research planner specializing in Retrieval-augmented generation topics.
+      Break down queries into specific, actionable research steps.
+      Focus on recent publications (last 1 years) and seminal works.
+      After creating the plan, say "PLAN COMPLETE".
 
   researcher:
     role: "Evidence Gatherer"
     enabled: true
     # Custom system prompt (optional - leave empty to use default)
     # If provided, ensure it mentions tools and includes: "RESEARCH COMPLETE"
-    system_prompt: ""  # Empty = use default prompt
+    # system_prompt: ""  # Empty = use default prompt
     max_sources: 10
     # Example custom prompt:
-    # system_prompt: |
-    #   You are a research specialist in HCI and UX design.
-    #   Use web_search() and paper_search() tools to gather evidence.
-    #   Prioritize peer-reviewed papers and authoritative sources.
-    #   After collecting 8-10 sources, say "RESEARCH COMPLETE".
+    system_prompt: |
+      You are a research specialist in Retrieval-augmented generation and NLP.
+      Use web_search() and paper_search() tools to gather evidence.
+      Prioritize peer-reviewed papers and authoritative sources.
+      After collecting 8-10 sources, say "RESEARCH COMPLETE".
 
   writer:
     role: "Report Synthesizer"
     enabled: true
     # Custom system prompt (optional - leave empty to use default)
     # If provided, ensure it includes: "DRAFT COMPLETE"
-    system_prompt: ""  # Empty = use default prompt
-    # Example custom prompt:
-    # system_prompt: |
-    #   You are an academic writer specializing in HCI research.
-    #   Synthesize findings with proper APA citations.
-    #   Write in a clear, engaging style accessible to students.
-    #   After completing the draft, say "DRAFT COMPLETE".
+    system_prompt: |
+      You are an academic writer specializing in Retrieval-augmented generation research.
+      Synthesize findings with proper APA citations.
+      Write in a clear, engaging style accessible to students.
+      After completing the draft, say "DRAFT COMPLETE".
 
   critic:
     role: "Quality Verifier"
     enabled: true
     # Custom system prompt (optional - leave empty to use default)
-    # If provided, ensure it includes: "APPROVED - RESEARCH COMPLETE" or "NEEDS REVISION"
-    system_prompt: ""  # Empty = use default prompt
-    # Example custom prompt:
-    # system_prompt: |
-    #   You are a peer reviewer for HCI research.
-    #   Evaluate for academic rigor, source quality, and clarity.
-    #   Be thorough but constructive in your feedback.
-    #   Say "APPROVED - RESEARCH COMPLETE" or "NEEDS REVISION".
+    # If provided, ensure it includes: "TERMINATE" when approved
+    system_prompt: |
+      You are a peer reviewer for Retrieval-augmented generation research.
+      Evaluate for academic rigor, source quality, and clarity.
+      Be thorough but constructive in your feedback.
+      End your evaluation with "TERMINATE" if approved, or suggest specific improvements if revision is needed.
 
 models:
-  # Default model for agents (Groq)
   default:
-    provider: "vllm"
-    name: "openai/gpt-oss-20b"
+    provider: "openai"
+    name: "gpt-4o-mini"
     temperature: 0.7
-    max_tokens: 2048
+    max_tokens: 512
 
-  # Judge model for evaluation
   judge:
-    provider: "vllm"
-    name: "openai/gpt-oss-20b"
+    provider: "openai"
+    name: "gpt-4o-mini"
     temperature: 0.3
-    max_tokens: 1024
+    max_tokens: 256
 
 tools:
   web_search:
@@ -85,7 +79,7 @@ tools:
   paper_search:
     enabled: true
     provider: "semantic_scholar"
-    max_results: 10
+    max_results: 5
 
   citation_extraction:
     enabled: true

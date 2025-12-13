@@ -169,5 +169,100 @@
       "cultural studies",
       "international design case studies"
     ]
+  },
+  {
+    "id": 11,
+    "query": "What are effective interaction techniques for virtual reality environments?",
+    "category": "vr_interaction",
+    "expected_topics": [
+      "hand tracking",
+      "gesture recognition",
+      "spatial navigation",
+      "haptic feedback",
+      "controller design"
+    ],
+    "ground_truth": "Effective VR interaction techniques include direct manipulation through hand tracking, natural gestures, spatial UI placement, haptic feedback for tactile confirmation, and hybrid approaches combining controllers with hand tracking for precision and comfort.",
+    "expected_sources": [
+      "VR/AR research papers",
+      "CHI and VR conference proceedings",
+      "interaction design studies",
+      "hardware development documentation"
+    ]
+  },
+  {
+    "id": 12,
+    "query": "How can AI systems be designed to mitigate bias and ensure fairness?",
+    "category": "ai_fairness",
+    "expected_topics": [
+      "algorithmic bias",
+      "fairness metrics",
+      "data preprocessing",
+      "model auditing",
+      "debiasing techniques"
+    ],
+    "ground_truth": "AI fairness can be achieved through diverse training data, fairness-aware algorithms, regular bias auditing using metrics like demographic parity and equalized odds, preprocessing techniques to balance datasets, and post-processing adjustments to model outputs.",
+    "expected_sources": [
+      "fairness in ML research",
+      "algorithmic accountability papers",
+      "bias mitigation studies",
+      "AI ethics guidelines"
+    ]
+  },
+  {
+    "id": 13,
+    "query": "What design patterns support privacy-preserving user interfaces?",
+    "category": "privacy_design",
+    "expected_topics": [
+      "data minimization",
+      "user consent",
+      "privacy controls",
+      "transparency",
+      "default settings"
+    ],
+    "ground_truth": "Privacy-preserving UI patterns include privacy by design principles, granular consent controls, clear data usage explanations, privacy dashboards for user control, minimal data collection by default, and transparent privacy settings with easy-to-understand options.",
+    "expected_sources": [
+      "privacy research papers",
+      "HCI privacy studies",
+      "GDPR compliance guidelines",
+      "privacy design frameworks"
+    ]
+  },
+  {
+    "id": 14,
+    "query": "How do successful human-AI collaboration workflows differ from traditional human-computer interaction?",
+    "category": "human_ai_collaboration",
+    "expected_topics": [
+      "complementary strengths",
+      "trust calibration",
+      "explainability",
+      "control allocation",
+      "error recovery"
+    ],
+    "ground_truth": null,
+    "expected_sources": [
+      "human-AI interaction research",
+      "collaborative AI papers",
+      "workflow studies",
+      "trust in automation research"
+    ]
+  },
+  {
+    "id": 15,
+    "query": "What factors contribute to successful online community design and engagement?",
+    "category": "social_computing",
+    "expected_topics": [
+      "community moderation",
+      "engagement mechanisms",
+      "social norms",
+      "platform features",
+      "user participation"
+    ],
+    "ground_truth": "Successful online communities require clear moderation policies, effective engagement mechanisms like gamification and notifications, well-defined social norms, features that support both newcomers and long-term members, and design that balances individual expression with community cohesion.",
+    "expected_sources": [
+      "social computing research",
+      "CSCW conference papers",
+      "community management studies",
+      "platform design research"
+    ]
   }
 ]
