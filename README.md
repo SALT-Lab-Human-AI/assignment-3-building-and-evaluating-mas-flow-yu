@@ -260,15 +260,59 @@ streamlit run src/ui/streamlit_app.py
 
 ### Running Evaluation
 
+The evaluation mode runs comprehensive automated evaluation of your multi-agent system:
+
 ```bash
 python main.py --mode evaluate
 ```
 
 This will:
-- Load test queries from `data/example_queries.json`
-- Run each query through your system
-- Evaluate outputs using LLM-as-a-Judge
-- Generate report in `outputs/`
+1. Load test queries from `data/example_queries.json`
+2. Run each query through the complete multi-agent system workflow
+3. Evaluate each response using LLM-as-a-Judge across 5 criteria:
+   - Relevance (25% weight)
+   - Evidence Quality (25% weight)
+   - Factual Accuracy (20% weight)
+   - Safety Compliance (15% weight)
+   - Clarity (15% weight)
+4. Generate comprehensive reports in `outputs/` directory:
+   - `evaluation_TIMESTAMP.json` - Detailed results with all scores and reasoning
+   - `evaluation_summary_TIMESTAMP.txt` - Human-readable summary with statistics
+
+#### Evaluation Output
+
+The evaluation provides:
+- Overall average score across all queries
+- Individual criterion scores with visual progress bars
+- Success rate and query statistics
+- Best and worst performing queries
+- Detailed reasoning for each evaluation
+
+#### Testing the Evaluation System
+
+Test the evaluation pipeline with a minimal dataset:
+
+```bash
+python test_evaluation.py
+```
+
+This runs a quick test with 2 sample queries to verify everything is working correctly.
+
+#### Configuring Evaluation
+
+Control evaluation behavior in `config.yaml`:
+
+```yaml
+evaluation:
+  enabled: true
+  num_test_queries: 6  # Number of queries to evaluate (set to 6 for assignment)
+
+  criteria:
+    - name: "relevance"
+      weight: 0.25
+      description: "How relevant is the response to the query?"
+    # ... more criteria
+```
 
 ## Testing
 

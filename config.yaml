@@ -5,7 +5,7 @@ system:
   name: "Multi-Agent Research Assistant"
   topic: "Retrieval-augmented generation Research"  # Change this to your chosen topic
   max_iterations: 10
-  timeout_seconds: 300
+  timeout_seconds: 180
 
 agents:
   planner:
@@ -50,27 +50,25 @@ agents:
     role: "Quality Verifier"
     enabled: true
     # Custom system prompt (optional - leave empty to use default)
-    # If provided, ensure it includes: "APPROVED - RESEARCH COMPLETE" or "NEEDS REVISION"
+    # If provided, ensure it includes: "TERMINATE" when approved
     system_prompt: |
       You are a peer reviewer for Retrieval-augmented generation research.
       Evaluate for academic rigor, source quality, and clarity.
       Be thorough but constructive in your feedback.
-      Say "APPROVED - RESEARCH COMPLETE" or "NEEDS REVISION".
+      End your evaluation with "TERMINATE" if approved, or suggest specific improvements if revision is needed.
 
 models:
-  # Default model for agents (Groq)
   default:
-    provider: "vllm"
+    provider: "openai"
     name: "gpt-4o-mini"
     temperature: 0.7
-    max_tokens: 2048
+    max_tokens: 512
 
-  # Judge model for evaluation
   judge:
-    provider: "vllm"
+    provider: "openai"
     name: "gpt-4o-mini"
     temperature: 0.3
-    max_tokens: 1024
+    max_tokens: 256
 
 tools:
   web_search:
@@ -81,7 +79,7 @@ tools:
   paper_search:
     enabled: true
     provider: "semantic_scholar"
-    max_results: 10
+    max_results: 5
 
   citation_extraction:
     enabled: true
